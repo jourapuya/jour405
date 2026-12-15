@@ -3,31 +3,38 @@ title: "final_project"
 output: html_document
 ---
 ```{r}
-install.packages("taylor")
+#install.packages("taylor")
 ```
-
+^ this block installs the package so I can use the datasets for my project
 ```{r}
 library(taylor)
+library(tidyverse)
 ```
-
+^ this block runs the library so I can use the datasets, and I need the tidyverse one as well for the graph code to work (ggplot)
 ```{r}
 data("taylor_album_songs")
 ```
-^ google told me this was how to load the dataset when I looked it up, i'm not really sure how to load it as a read_csv.
+^ this runs the specific data table I am trying to use for my project, so I can properly put them into more code
 
-# --- Data Explorations ---
+# --- Data Explorations --- *updated
 
 # What does it contain and what time period does it cover? 
 
 This dataset contains all of Taylor Swift's songs that come from an album that she released, and it covers October 2006 - October 2025. I'm debating whether to use this one or taylor_all_songs, because with the album songs, she has more control over the actual emotion of the song, but with the all songs, she still does have some impact on how the song is emotionally just not as much.
 
+- *I'm currently using the dataset that has all of the songs from Taylor Swift's albums, and I used another code block to fix the release dates so there are no repeats. 
+
 # Which columns will be most important for your analysis? 
 
 The valence and track_release column. 
 
+- *From the new 'song' data, valence and era_year.
+
 # What's missing that you might need or want? 
 
 I think some of the songs might actually be missing, the prominent ones I notice currently are the songs from the "encore" version of the "The Life of a Showgirl" album, and those songs in particular would be pretty important too in considering the valence especially because they're the most recent songs. 
+
+- *Honestly I just decided to leave these out anyway, lack of diligence on my part but the relationship between the valence and song release is pretty small, I feel like adding four more songs isn't going to make such an extreme change.
 
 # What questions do you have about it or need help answering?
 
@@ -41,7 +48,7 @@ I also am wondering which dataset, taylor_all_songs or taylor_album_songs would 
 
 I went to wjakethompson/taylor on GitHub to try to find the specific link from there I could insert in here instead of just pulling from the website you gave me through the email, but I got confused and couldn't find it.
 
-# --- The Tests You Could Run ---
+# --- The Tests You Could Run --- kept same from assignment
 
 #   More/New Questions
 
@@ -66,77 +73,68 @@ Have Taylor Swift's songs become more or less explicit over time?
 
 I looked up "different kinds of statistics tests" on Google to see if I had any more options other than these but they had a lot of variables and I wasn't sure if they worked well with my specific type of question. The other options were T-Tests, Z-Tests, and ANOVA and they were categorized under parametric tests. Unless I'm doing something wrong, these two are the only viable tests that look decent to me.
 
+# ---
+
+```{r}
+original_year <- c("Taylor Swift" = 2006, "Fearless (Taylor's Version)" = 2008,
+                   "Speak Now (Taylor's Version)" = 2010, "Red (Taylor's Version)" = 2012,
+                   "1989 (Taylor's Version)" = 2014, "reputation" = 2017, "Lover" = 2019,
+                   "folklore" = 2020, "evermore" = 2020, "Midnights" = 2022,
+                   "THE TORTURED POETS DEPARTMENT" = 2024, "The Life of a Showgirl" = 2025)
+
+songs <- taylor_album_songs |>
+  mutate(era_year = original_year[album_name])
+
+cor.test(songs$era_year, songs$valence)
+summary(lm(valence ~ era_year, data = songs))
+```
+^ this code block makes adjustments to my data to not double count re-released songs, so I can fix my overall regression model
 # --- Trials, Errors and Lessons ---
 
 ```{r}
-taylor_album_songs |>
-  ggplot(aes(x = `track_release`, y = `valence`)) +
+songs |>
+  ggplot(aes(x = `era_year`, y = `valence`)) +
   geom_point() +
   geom_smooth(method = "lm", se = FALSE, color = "red") +
-  labs(x = "Track Release", y = "Valence",
+  labs(x = "Track Release Year", y = "Valence",
        title = "Musical Positivity of Taylor Swift Songs Over Time")
 ```
-- i assume this warning that 9 rows were left out is because they said something like n/a or had some other result that was also not a number
-- i didn't really run into any other errors putting this information into this test so I feel like something might be wrong
+^ this code block shows my fixed data in a regression model so I can visually see the relationship
 
 ```{r}
-model <- lm(`valence` ~ `track_release`, data = taylor_album_songs)
+model <- lm(`valence` ~ `era_year`, data = songs)
 summary(model)
 ```
-- these variables have no relation with one another at all, the information is not statistically significant, the adjusted r-squared is small and negative (which from a google search mean that the information is so bad that it's worse than a straight horizontal line and 0 relationship, so further proof this information is not useful), and the coefficient is very far from -1 and 1.
-- since this is a pretty bad relationship all things considered, I know we said that we could be wrong in our hypotheses, but do I need to test a different question because the relationship is so bad or should I just keep going with this
+^ this code block shows me the detailed information about my data, such as p-value, r-squared, and coefficient so I can numerically evaluate the data's relevance and size. 
 
-# explicit example code
-- i didn't know if you gave me this just as an example to look at or to actually use, but I put it in here so I could see it
+***Judge the regression by its p-value and r-squared, and get r from cor.test().***
 
+Regression Analysis: (**Judge the regression by its p-value and r-squared**)
+The p-value of this information is 0.05068, which means it is nearly statistically significant, but unfortunately not since it is over 0.05. The adjusted R-squared is 0.01153, which means that the era year explains about 1% of the song valences. With this information, we can infer that the release year has very little to do with Taylor Swift's song valences, as its contribution is very minimal. Because of the p-value, this relationship is likely to happen by random chance, though even then it still accounts for very little of the data.
+
+Correlation Coefficient Analysis: (**get r from cor.test()**)
+The correlation coefficient is -0.1247407, which means that the relationship between valence and era_year is weak, and they both move in different directions. For every one unit increase in era_year, the valence moves by 0.002985 units.
+
+# Song Explicit Rating and Song Duration
+
+**Null Hypothesis (H₀):** There is no meaningful, real difference in the duration of explicit vs non-explicit songs.
+**Alternative Hypothesis (H₁):** There is some sort of difference in the duration of explicit vs non-explicit songs.
+.
 ```{r}
-library(tidyverse)
-library(lubridate)
-
-
 songs <- taylor_album_songs |>
-  filter(
-    !is.na(explicit),
-    !is.na(track_release)
-  ) |>
-  mutate(
-    release_year = year(track_release),
-    year_since_2006 = release_year - 2006
-  )
+  filter(!is.na(explicit), !is.na(duration_ms)) |>
+  mutate(duration_minutes = duration_ms / 60000)
 
-explicit_model <- glm(
-  explicit ~ year_since_2006,
-  family = binomial(),
-  data = songs
-)
-
-summary(explicit_model)
-
-
-predictions <- tibble(
-  release_year = seq(
-    min(songs$release_year),
-    max(songs$release_year)
-  )
-) |>
-  mutate(
-    year_since_2006 = release_year - 2006,
-    probability = predict(
-      explicit_model,
-      newdata = pick(everything()),
-      type = "response"
-    )
-  )
-
-ggplot(predictions, aes(release_year, probability)) +
-  geom_line() +
-  scale_y_continuous(
-    labels = scales::label_percent(),
-    limits = c(0, 1)
-  ) +
-  labs(
-    x = "Release year",
-    y = "Predicted probability of being explicit",
-    title = "Explicitness over time"
-  )
+t.test(duration_minutes ~ explicit, data = songs)
 ```
+^ this code detects the size and significance of the relationship between a song's duration and whether it is explicit or not
+
+Analysis:
+The p-value of this t-test is 0.623, placing it above 0.05 which means it is not statistically significant. The t is -0.49509, which tells us that the explicit ratings of the songs are very minimally associated with a song's duration, and even then the change is also small given that both means of the explicit songs and the non-explicit songs are fairly close to each other.
+
+# Final Section: Your notebook must include a final section where you draft a story pitch, backed by your analysis. It needs to discuss your main findings, potential problems, and provide a reporting plan.
+
+Overall, both of the tests that I ran did not yield statistically significant results, though the linear regression model I did got pretty close to having a p-value less than 0.05. I would not really pitch any of these as stories exactly, but I could note that valence and song year may be loosely related, though the relationship is weak. It could be looked into further later or with caution, especially if Taylor Swift decides to release more music that could be checked against this pattern. One problem is that this finding might not speak to her musical career as a whole, as I only used songs from her albums and not any collaboration projects she has done with other artists. She could decide to have her collaborations have a different valence than her individual work does. But as far as a plan, I would either check her other songs not on her personal albums, or use this information if another album release comes up for her.
+
+As for the Welch Two Sample t-test, the data doesn't indicate any notable changes between song duration based on explicit ratings. They seem to be about the same, which might be able to speak to Taylor Swift's consistency of her music? I wouldn't turn that into a story angle, though. I would definitely not use this to explain how Taylor Swift's music might have changed over time. I would also not use this to explain whether Taylor Swift puts more effort into making explicit vs non-explicit songs. A problem with this information is that the exact number of explicit vs non-explicit songs isn't exactly relevant to this data, which means there's no analysis as to whether Taylor Swift has been making more explicit music overall, and whether having more or less of one side could contribute to more precise results for one mean than the other.
+
